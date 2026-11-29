@@ -9,9 +9,6 @@
   "automergeType": "pr",
   "automergeStrategy": "squash",
   "platformAutomerge": false,
-  "group": {
-    "automerge": false
-  },
   "lockFileMaintenance": {
     "enabled": true,
     "automerge": false
