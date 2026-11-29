@@ -8,13 +8,10 @@
   "prHourlyLimit": 0,
   "automergeType": "pr",
   "automergeStrategy": "squash",
-  "platformAutomerge": false,
-  "group": {
-    "automerge": false
-  },
+  "platformAutomerge": true,
   "lockFileMaintenance": {
     "enabled": true,
-    "automerge": false
+    "automerge": true
   },
   "customManagers": [
     {
@@ -40,8 +37,7 @@
   "vulnerabilityAlerts": {
     "labels": [
       "security"
-    ],
-    "automerge": false
+    ]
   },
   "packageRules": [
     {
