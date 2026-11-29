@@ -14,6 +14,7 @@
           { "type": "chore", "release": false },
           { "type": "refactor", "release": "patch" },
           { "type": "build", "scope": "runtime", "release": "patch" },
+          { "type": "chore", "scope": "deps", "release": "patch" },
           {
             "type": "chore",
             "scope": "deps-runtime",
