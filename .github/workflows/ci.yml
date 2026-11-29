@@ -25,7 +25,6 @@ jobs:
       browser: ${{ steps.scope.outputs.browser }}
       application: ${{ steps.scope.outputs.application }}
       container: ${{ steps.scope.outputs.container }}
-      multi_arch: ${{ steps.scope.outputs.multi_arch }}
       renovate_config: ${{ steps.scope.outputs.renovate_config }}
 
     steps:
@@ -42,13 +41,11 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BEFORE_SHA: ${{ github.event.before }}
           CURRENT_SHA: ${{ github.sha }}
-          CHANGE_TITLE: ${{ github.event.pull_request.title || github.event.head_commit.message }}
         run: |
           if [[ "$EVENT_NAME" == "workflow_call" || ( -z "$PR_BASE_SHA" && -z "$BEFORE_SHA" ) ]]; then
             echo "browser=true" >> "$GITHUB_OUTPUT"
             echo "application=true" >> "$GITHUB_OUTPUT"
             echo "container=true" >> "$GITHUB_OUTPUT"
-            echo "multi_arch=true" >> "$GITHUB_OUTPUT"
             echo "renovate_config=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -214,7 +211,7 @@ jobs:
   multi-architecture:
     name: ARM64 container build
     needs: scope
-    if: needs.scope.outputs.multi_arch == 'true'
+    if: needs.scope.outputs.container == 'true'
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 15
     permissions:

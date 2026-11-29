@@ -9,9 +9,6 @@
   "automergeType": "pr",
   "automergeStrategy": "squash",
   "platformAutomerge": false,
-  "group": {
-    "automerge": false
-  },
   "lockFileMaintenance": {
     "enabled": true,
     "automerge": false
@@ -64,16 +61,12 @@
       "semanticCommitScope": "deps"
     },
     {
-      "description": "Release updates to shipped application dependencies",
+      "description": "Release npm updates that include shipped application dependencies",
       "matchManagers": [
         "npm"
       ],
-      "matchDepTypes": [
-        "dependencies",
-        "optionalDependencies"
-      ],
       "semanticCommitType": "chore",
-      "semanticCommitScope": "deps-runtime"
+      "semanticCommitScope": "deps{{#if (or (includes depTypes 'dependencies') (includes depTypes 'optionalDependencies'))}}-runtime{{/if}}"
     },
     {
       "description": "Do not release GitHub Actions updates",
