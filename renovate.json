@@ -53,20 +53,12 @@
       "groupName": "ESLint toolchain"
     },
     {
-      "description": "Keep dependency updates non-releasing by default",
+      "description": "Use the standard dependency scope by default",
       "matchPackageNames": [
         "*"
       ],
       "semanticCommitType": "chore",
       "semanticCommitScope": "deps"
-    },
-    {
-      "description": "Release npm updates that include shipped application dependencies",
-      "matchManagers": [
-        "npm"
-      ],
-      "semanticCommitType": "chore",
-      "semanticCommitScope": "deps{{#if (or (includes depTypes 'dependencies') (includes depTypes 'optionalDependencies'))}}-runtime{{/if}}"
     },
     {
       "description": "Do not release GitHub Actions updates",
@@ -92,12 +84,6 @@
       "groupName": "Node.js toolchain",
       "semanticCommitType": "build",
       "semanticCommitScope": "runtime"
-    },
-    {
-      "description": "Release lockfile refreshes because transitive runtime packages can change",
-      "matchUpdateTypes": ["lockFileMaintenance"],
-      "semanticCommitType": "chore",
-      "semanticCommitScope": "deps-runtime"
     },
     {
       "description": "Move x64 and ARM Ubuntu runners together",
