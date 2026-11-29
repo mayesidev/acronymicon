@@ -15,8 +15,11 @@ const types = [
   { type: "refactor", section: "Code Refactoring" },
   { type: "build", scope: "runtime", section: "Build System" },
   { type: "build", section: "Build System", hidden: true },
-  { type: "chore", scope: "deps", section: "Dependencies" },
-  { type: "chore", scope: "deps-runtime", section: "Dependencies" },
+  {
+    type: "chore",
+    scope: "deps-runtime",
+    section: "Runtime Dependencies",
+  },
   { type: "chore", section: "Miscellaneous Chores", hidden: true },
   { type: "docs", section: "Documentation", hidden: true },
   { type: "style", section: "Styles", hidden: true },

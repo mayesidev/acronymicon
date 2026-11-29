@@ -9,6 +9,9 @@
   "automergeType": "pr",
   "automergeStrategy": "squash",
   "platformAutomerge": false,
+  "group": {
+    "automerge": false
+  },
   "lockFileMaintenance": {
     "enabled": true,
     "automerge": false
@@ -53,12 +56,24 @@
       "groupName": "ESLint toolchain"
     },
     {
-      "description": "Use the standard dependency scope by default",
+      "description": "Keep dependency updates non-releasing by default",
       "matchPackageNames": [
         "*"
       ],
       "semanticCommitType": "chore",
       "semanticCommitScope": "deps"
+    },
+    {
+      "description": "Release updates to shipped application dependencies",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchDepTypes": [
+        "dependencies",
+        "optionalDependencies"
+      ],
+      "semanticCommitType": "chore",
+      "semanticCommitScope": "deps-runtime"
     },
     {
       "description": "Do not release GitHub Actions updates",
@@ -84,6 +99,12 @@
       "groupName": "Node.js toolchain",
       "semanticCommitType": "build",
       "semanticCommitScope": "runtime"
+    },
+    {
+      "description": "Release lockfile refreshes because transitive runtime packages can change",
+      "matchUpdateTypes": ["lockFileMaintenance"],
+      "semanticCommitType": "chore",
+      "semanticCommitScope": "deps-runtime"
     },
     {
       "description": "Move x64 and ARM Ubuntu runners together",

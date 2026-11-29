@@ -17,15 +17,15 @@ Use a Conventional Commit PR title and squash merging. Examples:
 fix: correct logout redirect
 feat: allow users to edit definitions
 refactor: reorganize runtime modules
-chore(deps): update a dependency
+chore(deps-runtime): update an application dependency
 build(runtime): change the shipped container
 ```
 
-After successful `main` CI, semantic-release publishes releases automatically.
-`fix`, `perf`, `refactor`, `chore(deps)`, and `build(runtime)` trigger a patch.
-`feat` triggers a minor, and breaking changes trigger a major. Test, CI,
-documentation, generic `chore`, and unscoped `build` changes skip releases.
-Do not tag releases manually.
+After successful `main` CI, semantic-release publishes releases automatically:
+`fix`, `perf`, `refactor`, `chore(deps-runtime)`, and `build(runtime)` trigger a
+patch; `feat` triggers a minor; breaking changes trigger a major. Test, CI,
+documentation, generic `chore`, unscoped `build`, and `chore(deps)` changes do
+not trigger releases. Do not tag releases manually.
 
 ## Development
 

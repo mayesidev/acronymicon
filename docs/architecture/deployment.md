@@ -137,8 +137,8 @@ change-appropriate confidence gates. The delivery chain is:
    smoke test, and the runtime-image vulnerability policy. Whenever CI builds a
    container, it builds and smoke-tests both AMD64 and ARM64.
 3. Only a successful `main` CI run may invoke semantic-release. `feat` creates
-   a minor release. `fix`, `perf`, `refactor`, `chore(deps)`, and `build(runtime)`
-   create a patch release. A declared breaking change creates
+   a minor release; `fix`, `perf`, `refactor`, `chore(deps-runtime)`, and
+   `build(runtime)` create a patch release. A declared breaking change creates
    a major release. Documentation-only, test-only, and CI-only changes do not
    create a deployable release.
 4. When semantic-release creates a version, the corresponding tagged source is

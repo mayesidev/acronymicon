@@ -34,9 +34,7 @@ describe("semantic release policy", () => {
   it.each([
     ["refactor(database): reorganize persistence", "patch"],
     ["build(runtime): change the shipped image", "patch"],
-    ["chore(deps): update the SQLite driver", "patch"],
-    ["chore(deps): update development tooling", "patch"],
-    ["chore(deps-runtime): update a dependency using the previous scope", "patch"],
+    ["chore(deps-runtime): update the SQLite driver", "patch"],
     ["fix: correct a user-facing defect", "patch"],
     ["feat: add a user-facing capability", "minor"],
     ["feat!: replace an API", "major"],
@@ -56,29 +54,30 @@ describe("semantic release policy", () => {
   it.each([
     "test: cover a workflow",
     "ci: reorganize validation",
-    "ci(deps): update a GitHub Action",
     "docs: clarify deployment",
     "chore: organize repository metadata",
+    "chore(deps): update development tooling",
     "build: optimize local tooling",
     "refactor(no-release): reorganize test support",
   ])("does not release for %j", async (message) => {
     await expect(analyze(message)).resolves.toBeNull();
   });
 
-  it("documents the maintenance categories that trigger a patch", async () => {
+  it("documents every runtime maintenance category that triggers a patch", async () => {
     const notes = await generate([
       ["refactor(database): reorganize persistence", "refactor-hash"],
       ["build(runtime): change the shipped image", "build-hash"],
-      ["chore(deps): update development tooling", "development-hash"],
-      ["chore(deps-runtime): update the SQLite driver", "dependency-hash"],
+      [
+        "chore(deps-runtime): update the SQLite driver",
+        "dependency-hash",
+      ],
     ]);
 
     expect(notes).toContain("### Code Refactoring");
     expect(notes).toContain("reorganize persistence");
     expect(notes).toContain("### Build System");
     expect(notes).toContain("change the shipped image");
-    expect(notes).toContain("### Dependencies");
-    expect(notes).toContain("update development tooling");
+    expect(notes).toContain("### Runtime Dependencies");
     expect(notes).toContain("update the SQLite driver");
   });
 
@@ -86,9 +85,9 @@ describe("semantic release policy", () => {
     const notes = await generate([
       ["test: cover a workflow", "test-hash"],
       ["ci: reorganize validation", "ci-hash"],
-      ["ci(deps): update a GitHub Action", "action-hash"],
       ["docs: clarify deployment", "docs-hash"],
       ["chore: organize repository metadata", "chore-hash"],
+      ["chore(deps): update development tooling", "dev-dependency-hash"],
       ["build: optimize local tooling", "build-hash"],
       [
         "refactor(no-release): reorganize test support",
@@ -97,7 +96,7 @@ describe("semantic release policy", () => {
     ]);
 
     expect(notes).not.toMatch(
-      /cover a workflow|reorganize validation|update a GitHub Action|clarify deployment|organize repository metadata|optimize local tooling|reorganize test support/,
+      /cover a workflow|reorganize validation|clarify deployment|organize repository metadata|update development tooling|optimize local tooling|reorganize test support/,
     );
   });
 });
