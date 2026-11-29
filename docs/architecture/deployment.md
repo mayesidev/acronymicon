@@ -134,9 +134,8 @@ change-appropriate confidence gates. The delivery chain is:
 2. CI classifies the merged paths and repeats the relevant checks on the exact
    `main` commit. Application changes run typechecking, linting, coverage,
    production builds, dependency security checks, browser tests, a container
-   smoke test, and the runtime-image vulnerability policy. Container-definition
-   changes and changes scoped as shipped runtime updates also run the ARM64
-   container smoke path.
+   smoke test, and the runtime-image vulnerability policy. Whenever CI builds a
+   container, it builds and smoke-tests both AMD64 and ARM64.
 3. Only a successful `main` CI run may invoke semantic-release. `feat` creates
    a minor release; `fix`, `perf`, `refactor`, `chore(deps-runtime)`, and
    `build(runtime)` create a patch release. A declared breaking change creates

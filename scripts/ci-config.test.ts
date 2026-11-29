@@ -10,6 +10,9 @@ const publishWorkflow = readFileSync(
 const qualityJob = ciWorkflow
   .split("\n  quality:\n", 2)[1]
   ?.split("\n  browser:\n", 1)[0];
+const armJob = ciWorkflow
+  .split("\n  multi-architecture:\n", 2)[1]
+  ?.split("\n  commit:\n", 1)[0];
 const prepareJob = publishWorkflow
   .split("\n  prepare:\n", 2)[1]
   ?.split("\n  build:\n", 1)[0];
@@ -27,6 +30,12 @@ if (!prepareJob || !buildJob || !publishJob) {
 }
 
 describe("CI container-build policy", () => {
+  it("uses the same changed-file scope for both container architectures", () => {
+    const containerCondition = "if: needs.scope.outputs.container == 'true'";
+    expect(qualityJob).toContain(`- name: Build container\n        ${containerCondition}`);
+    expect(armJob).toContain(`needs: scope\n    ${containerCondition}`);
+  });
+
   it("bounds both the quality job and GitHub Actions cache operations", () => {
     expect(qualityJob).toContain("timeout-minutes: 15");
     expect(qualityJob).toContain(
@@ -53,10 +62,6 @@ describe("Grype GitHub reporting", () => {
     ".github/workflows/container-security.yml",
     "utf8",
   );
-  const armJob = ciWorkflow
-    .split("\n  multi-architecture:\n", 2)[1]
-    ?.split("\n  commit:\n", 1)[0];
-
   it.each([
     [qualityJob, "grype-runtime-amd64", "container-vulnerability-report.sarif"],
     [armJob, "grype-runtime-arm64", "container-vulnerability-report-arm64.sarif"],
@@ -204,12 +209,6 @@ describe("release container-publish policy", () => {
 });
 
 describe("CI build metadata policy", () => {
-  it("passes the pull request or merged change title to scope classification", () => {
-    expect(ciWorkflow).toContain(
-      "CHANGE_TITLE: ${{ github.event.pull_request.title || github.event.head_commit.message }}",
-    );
-  });
-
   it("exercises a known version in container builds and smoke tests", () => {
     expect(
       ciWorkflow.match(
