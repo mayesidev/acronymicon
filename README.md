@@ -1,5 +1,9 @@
 # Acronymicon
 
+A [book of knowledge](https://en.wiktionary.org/wiki/-nomicon) on acronyms
+(and initialisms). Slightly more cursed than an acronymtionary and much less
+extinct than an acronymsaurus.
+
 Acronymicon is a self-hosted web app for searching, browsing, and submitting
 acronym definitions.
 
