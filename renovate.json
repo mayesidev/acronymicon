@@ -6,17 +6,6 @@
     "security:minimumReleaseAgeNpm"
   ],
   "prHourlyLimit": 0,
-  "ignorePaths": [
-    "**/node_modules/**",
-    "**/bower_components/**",
-    "**/vendor/**",
-    "**/examples/**",
-    "**/__tests__/**",
-    "**/test/**",
-    "**/tests/**",
-    "**/__fixtures__/**",
-    "pnpm-workspace.yaml"
-  ],
   "automergeType": "pr",
   "automergeStrategy": "squash",
   "platformAutomerge": true,
@@ -25,6 +14,14 @@
     "automerge": true
   },
   "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^pnpm-workspace\\.yaml$/"],
+      "matchStrings": ["nodeVersion:\\s*(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "node",
+      "datasourceTemplate": "node-version",
+      "versioningTemplate": "node"
+    },
     {
       "customType": "regex",
       "managerFilePatterns": ["/^\\.github\\/workflows\\/publish-container\\.yml$/"],
@@ -43,6 +40,11 @@
     ]
   },
   "packageRules": [
+    {
+      "description": "Manage pnpm workspace overrides manually",
+      "matchDepTypes": ["pnpm-workspace.overrides"],
+      "enabled": false
+    },
     {
       "description": "Keep compatible ESLint peer tooling updates together",
       "matchPackageNames": [
@@ -79,9 +81,9 @@
       "semanticCommitScope": "runtime"
     },
     {
-      "description": "Update the Node image and Node types together",
+      "description": "Update the Node image, pnpm runtime version, and Node types together",
       "matchPackageNames": ["node", "@types/node"],
-      "matchFileNames": ["Dockerfile", "package.json"],
+      "matchFileNames": ["Dockerfile", "pnpm-workspace.yaml", "package.json"],
       "matchUpdateTypes": ["minor", "patch"],
       "groupName": "Node.js toolchain",
       "semanticCommitType": "build",
