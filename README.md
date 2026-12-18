@@ -110,7 +110,8 @@ The import command accepts either an array of entries or an object with an `entr
 
 ## Development from source
 
-Install the pinned pnpm version with the standalone installer on macOS or Linux:
+Use the exact Node.js version in `package.json` under `engines.node`.
+On macOS or Linux, use the standalone installer to install the pinned pnpm version.
 
 ```bash
 curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION="$(node --print "require('./package.json').packageManager.split('@')[1].split('+')[0]")" sh -
@@ -122,8 +123,7 @@ Open a new shell to pick up the installer's PATH changes, then install dependenc
 pnpm install
 ```
 
-The supported local toolchain is Node.js 26.13 or newer within 26.x and pnpm 11.x.
-Docker is also required for the Keycloak-backed end-to-end suite.
+Docker is required for the Keycloak-backed end-to-end suite.
 
 Run the development server:
 

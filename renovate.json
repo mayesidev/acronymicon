@@ -16,14 +16,6 @@
   "customManagers": [
     {
       "customType": "regex",
-      "managerFilePatterns": ["/^pnpm-workspace\\.yaml$/"],
-      "matchStrings": ["nodeVersion:\\s*(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
-      "depNameTemplate": "node",
-      "datasourceTemplate": "node-version",
-      "versioningTemplate": "node"
-    },
-    {
-      "customType": "regex",
       "managerFilePatterns": ["/^\\.github\\/workflows\\/publish-container\\.yml$/"],
       "matchStrings": [
         "runner:[ \\t]*ubuntu-(?<currentValue>\\d+\\.\\d+)[ \\t]*\\r?\\n"
@@ -81,9 +73,9 @@
       "semanticCommitScope": "runtime"
     },
     {
-      "description": "Update the Node image, pnpm runtime version, and Node types together",
+      "description": "Update the Node.js engine, build image, and types together",
       "matchPackageNames": ["node", "@types/node"],
-      "matchFileNames": ["Dockerfile", "pnpm-workspace.yaml", "package.json"],
+      "matchFileNames": ["Dockerfile", "package.json"],
       "matchUpdateTypes": ["minor", "patch"],
       "groupName": "Node.js toolchain",
       "semanticCommitType": "build",
