@@ -6,7 +6,7 @@ allowBuilds:
 blockExoticSubdeps: true
 engineStrict: true
 overrides:
-  "@esbuild-kit/core-utils>esbuild": 0.25.12
+  "@esbuild-kit/core-utils>esbuild": 0.28.2
 # Delay newly published packages long enough for registry takeovers to be detected.
 minimumReleaseAge: 4320
 minimumReleaseAgeStrict: true
