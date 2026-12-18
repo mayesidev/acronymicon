@@ -41,6 +41,11 @@
   },
   "packageRules": [
     {
+      "description": "Manage pnpm workspace overrides manually",
+      "matchDepTypes": ["pnpm-workspace.overrides"],
+      "enabled": false
+    },
+    {
       "description": "Keep compatible ESLint peer tooling updates together",
       "matchPackageNames": [
         "@eslint/js",
