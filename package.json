@@ -51,7 +51,7 @@
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
     "@eslint/js": "10.0.1",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@react-router/dev": "^8.3.0",
     "@semantic-release/commit-analyzer": "14.0.0",
     "@semantic-release/github": "13.0.0",
