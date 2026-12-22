@@ -14,6 +14,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: semantic-release-main
+  cancel-in-progress: false
+
 jobs:
   verify:
     name: Verify release candidate
@@ -21,17 +25,30 @@ jobs:
       contents: read
       security-events: write
     uses: ./.github/workflows/ci.yml
-
-  publish:
-    name: Publish release container
-    needs: verify
-    uses: ./.github/workflows/publish-container.yml
     with:
+      release_tag: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+
+  build:
+    name: Verify release images
+    needs: verify
+    uses: ./.github/workflows/build-container.yml
+    with:
+      source_sha: ${{ needs.verify.outputs.source_sha }}
       release_tag: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
     permissions:
       contents: read
       packages: write
       security-events: write
+
+  publish:
+    needs: build
+    uses: ./.github/workflows/publish-container.yml
+    with:
+      version: ${{ needs.build.outputs.version }}
+      major_minor: ${{ needs.build.outputs.major_minor }}
+    permissions:
+      contents: read
+      packages: write
 
   create-release:
     name: Create GitHub release

@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const ciWorkflow = readFileSync(".github/workflows/ci.yml", "utf8");
+const buildWorkflow = readFileSync(".github/workflows/build-container.yml", "utf8");
+const semanticWorkflow = readFileSync(".github/workflows/semantic-release.yml", "utf8");
+const manualWorkflow = readFileSync(".github/workflows/release.yml", "utf8");
 const publishWorkflow = readFileSync(
   ".github/workflows/publish-container.yml",
   "utf8",
@@ -13,12 +16,10 @@ const qualityJob = ciWorkflow
 const armJob = ciWorkflow
   .split("\n  multi-architecture:\n", 2)[1]
   ?.split("\n  commit:\n", 1)[0];
-const prepareJob = publishWorkflow
+const prepareJob = buildWorkflow
   .split("\n  prepare:\n", 2)[1]
   ?.split("\n  build:\n", 1)[0];
-const buildJob = publishWorkflow
-  .split("\n  build:\n", 2)[1]
-  ?.split("\n  publish:\n", 1)[0];
+const buildJob = buildWorkflow.split("\n  build:\n", 2)[1];
 const publishJob = publishWorkflow.split("\n  publish:\n", 2)[1];
 
 if (!qualityJob) {
@@ -80,13 +81,21 @@ describe("Grype GitHub reporting", () => {
     expect(job).toContain("fail-build: false");
     expect(job).toContain("only-fixed: false");
     expect(job).toContain("output-format: sarif");
-    expect(job).toContain(`sarif_file: ${report}`);
+    expect(job).toContain("uses: ./.github/actions/report-grype");
+    expect(job).toContain(`report: ${report}`);
     expect(job).toContain(`category: ${category}`);
-    expect(job).toContain("wait-for-processing: true");
     expect(job).toContain("if-no-files-found: error");
     expect(job).not.toContain("continue-on-error");
     expect(job).not.toContain("check-container-scan");
     expect(job).not.toContain("container-scan-exceptions");
+  });
+
+  it("only uploads the normalized copy to code scanning", () => {
+    const action = readFileSync(".github/actions/report-grype/action.yml", "utf8");
+    expect(action).toContain('normalize.mjs" "$REPORT" "$RUNNER_TEMP/github-grype.sarif"');
+    expect(action).toContain("sarif_file: ${{ runner.temp }}/github-grype.sarif");
+    expect(action).toContain("category: ${{ inputs.category }}");
+    expect(action).toContain("wait-for-processing: true");
   });
 
   it("preserves signature verification alongside container reporting", () => {
@@ -108,41 +117,55 @@ describe("Grype GitHub reporting", () => {
     expect(dailyWorkflow).toContain("image: ${{ steps.image.outputs.image }}");
     expect(dailyWorkflow).toContain("container-image.json");
   });
+});
 
-  it("allows the reusable release verification workflow to upload reports", () => {
-    const releaseWorkflow = readFileSync(".github/workflows/release.yml", "utf8");
-    const verification = releaseWorkflow
-      .split("\n  verify:\n", 2)[1]
-      ?.split("\n  publish:\n", 1)[0];
-    expect(verification).toContain("security-events: write");
+describe("release ordering", () => {
+  it("only builds throwaway images for PRs", () => {
+    expect(ciWorkflow).toContain(
+      "container: ${{ github.event_name == 'pull_request' && steps.scope.outputs.container == 'true' }}",
+    );
   });
 
-  it.each([
-    ".github/workflows/release.yml",
-    ".github/workflows/semantic-container-publish.yml",
-  ])("allows release publication scans through caller %s", (path) => {
-    const publication = readFileSync(path, "utf8")
-      .split("\n  publish:\n", 2)[1]
-      ?.split("\n  create-release:\n", 1)[0];
-    expect(publication).toContain(
-      "uses: ./.github/workflows/publish-container.yml",
-    );
-    expect(publication).toContain("security-events: write");
+  it("gates automatic releases on the planned version and verified images", () => {
+    expect(semanticWorkflow).toContain("github.event.workflow_run.conclusion == 'success'");
+    expect(semanticWorkflow).toContain("if: needs.plan.outputs.release_tag != ''");
+    expect(semanticWorkflow.match(/source_sha: \$\{\{ github.event.workflow_run.head_sha \}\}/g)).toHaveLength(3);
+    expect(semanticWorkflow).toContain("release:\n    needs: [plan, build]");
+    expect(semanticWorkflow).toContain("verified_tag: ${{ needs.plan.outputs.release_tag }}");
+    expect(semanticWorkflow).toContain("publish:\n    needs: [build, release]");
+  });
+
+  it("verifies the requested tag and passes its exact commit to manual builds", () => {
+    expect(ciWorkflow).toContain("format('refs/tags/{0}', inputs.release_tag)");
+    expect(ciWorkflow.match(/ref: \$\{\{ needs.scope.outputs.source_sha \}\}/g)).toHaveLength(2);
+    expect(manualWorkflow).toContain("source_sha: ${{ needs.verify.outputs.source_sha }}");
+    expect(manualWorkflow).toContain("publish:\n    needs: build");
+  });
+
+  it.each([semanticWorkflow, manualWorkflow])("promotes the verified version without rebuilding", (workflow) => {
+    const build = workflow.split("\n  build:\n")[1]?.split("\n  publish:\n")[0];
+    expect(build).toContain("uses: ./.github/workflows/build-container.yml");
+    expect(build).toContain("security-events: write");
+    expect(workflow).toContain("uses: ./.github/workflows/publish-container.yml");
+    expect(workflow).toContain("version: ${{ needs.build.outputs.version }}");
+    expect(publishWorkflow).not.toContain("docker/build-push-action");
   });
 });
 
 describe("release container-publish policy", () => {
-  it("checks out a validated release tag before building", () => {
+  it("checks out the tested source and validates release inputs", () => {
     expect(prepareJob).toContain("^v[0-9]+\\.[0-9]+\\.[0-9]+$");
     expect(buildJob).toContain("needs: prepare");
-    expect(buildJob).toContain("ref: refs/tags/${{ inputs.release_tag }}");
+    expect(prepareJob).toContain("^[0-9a-f]{40}$");
+    expect(buildJob).toContain("ref: ${{ inputs.source_sha }}");
+    expect(buildJob).toContain("context: ./source");
   });
 
   it("builds AMD64 and ARM64 natively without QEMU", () => {
     expect(buildJob).toContain("platform: linux/amd64\n            runner: ubuntu-26.04");
     expect(buildJob).toContain("platform: linux/arm64\n            runner: ubuntu-26.04-arm");
     expect(buildJob).toContain("platforms: ${{ matrix.platform }}");
-    expect(publishWorkflow).not.toContain("docker/setup-qemu-action");
+    expect(buildWorkflow).not.toContain("docker/setup-qemu-action");
   });
 
   it("preserves per-platform provenance and SBOM in digest-based publication", () => {
@@ -174,7 +197,12 @@ describe("release container-publish policy", () => {
     expect(resolve).toBeGreaterThan(
       buildJob.indexOf("- name: Build and push image by digest"),
     );
-    expect(scan).toBeGreaterThan(resolve);
+    const smoke = buildJob.indexOf("- name: Smoke test release digest");
+    expect(smoke).toBeGreaterThan(resolve);
+    expect(scan).toBeGreaterThan(smoke);
+    expect(buildJob).toContain("CONTAINER_IMAGE: ${{ steps.release-image.outputs.image }}");
+    expect(buildJob).toContain("EXPECTED_ACRONYMICON_VERSION: ${{ inputs.release_tag }}");
+    expect(buildJob).toContain("node source/scripts/smoke-container.mjs");
     expect(report).toBeGreaterThan(scan);
     expect(publishReport).toBeGreaterThan(report);
     expect(save).toBeGreaterThan(publishReport);
@@ -192,14 +220,13 @@ describe("release container-publish policy", () => {
     expect(digestSteps).not.toContain("if:");
     expect(buildJob).not.toContain("continue-on-error");
     expect(publishJob).not.toContain("if:");
-    expect(publishJob).toContain("- prepare\n      - build");
   });
 
   it("applies existing tags only after both platforms build and verifies the manifest", () => {
-    expect(publishJob).toContain("- prepare\n      - build");
-    expect(publishJob).toContain("type=raw,value=${{ needs.prepare.outputs.version }}");
-    expect(publishJob).toContain("type=raw,value=${{ needs.prepare.outputs.major_minor }}");
+    expect(publishJob).toContain("type=raw,value=${{ inputs.version }}");
+    expect(publishJob).toContain("type=raw,value=${{ inputs.major_minor }}");
     expect(publishJob).toContain("type=raw,value=latest");
+    expect(publishJob).toContain("pattern: release-digest-*");
     expect(publishJob).toContain('"${#digests[@]}" -eq 2');
     expect(publishJob).toContain('docker buildx imagetools create "${args[@]}"');
     expect(publishJob).toContain('sort == ["amd64", "arm64"]');
