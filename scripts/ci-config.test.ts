@@ -81,21 +81,13 @@ describe("Grype GitHub reporting", () => {
     expect(job).toContain("fail-build: false");
     expect(job).toContain("only-fixed: false");
     expect(job).toContain("output-format: sarif");
-    expect(job).toContain("uses: ./.github/actions/report-grype");
-    expect(job).toContain(`report: ${report}`);
+    expect(job).toContain(`sarif_file: ${report}`);
     expect(job).toContain(`category: ${category}`);
+    expect(job).toContain("wait-for-processing: true");
     expect(job).toContain("if-no-files-found: error");
     expect(job).not.toContain("continue-on-error");
     expect(job).not.toContain("check-container-scan");
     expect(job).not.toContain("container-scan-exceptions");
-  });
-
-  it("only uploads the normalized copy to code scanning", () => {
-    const action = readFileSync(".github/actions/report-grype/action.yml", "utf8");
-    expect(action).toContain('normalize.mjs" "$REPORT" "$RUNNER_TEMP/github-grype.sarif"');
-    expect(action).toContain("sarif_file: ${{ runner.temp }}/github-grype.sarif");
-    expect(action).toContain("category: ${{ inputs.category }}");
-    expect(action).toContain("wait-for-processing: true");
   });
 
   it("preserves signature verification alongside container reporting", () => {
@@ -158,7 +150,7 @@ describe("release container-publish policy", () => {
     expect(buildJob).toContain("needs: prepare");
     expect(prepareJob).toContain("^[0-9a-f]{40}$");
     expect(buildJob).toContain("ref: ${{ inputs.source_sha }}");
-    expect(buildJob).toContain("context: ./source");
+    expect(buildJob).toContain("context: .\n");
   });
 
   it("builds AMD64 and ARM64 natively without QEMU", () => {
@@ -202,7 +194,7 @@ describe("release container-publish policy", () => {
     expect(scan).toBeGreaterThan(smoke);
     expect(buildJob).toContain("CONTAINER_IMAGE: ${{ steps.release-image.outputs.image }}");
     expect(buildJob).toContain("EXPECTED_ACRONYMICON_VERSION: ${{ inputs.release_tag }}");
-    expect(buildJob).toContain("node source/scripts/smoke-container.mjs");
+    expect(buildJob).toContain("node scripts/smoke-container.mjs");
     expect(report).toBeGreaterThan(scan);
     expect(publishReport).toBeGreaterThan(report);
     expect(save).toBeGreaterThan(publishReport);

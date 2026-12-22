@@ -69,17 +69,10 @@ jobs:
             artifact: arm64
 
     steps:
-      - name: Check out reporting action from this workflow revision
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: .github/actions/report-grype
-          persist-credentials: false
-
       - name: Check out verified source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha }}
-          path: source
           persist-credentials: false
 
       - name: Set up Docker Buildx
@@ -108,7 +101,7 @@ jobs:
         id: image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: ./source
+          context: .
           build-args: |
             ACRONYMICON_VERSION=${{ inputs.release_tag }}
           platforms: ${{ matrix.platform }}
@@ -136,7 +129,7 @@ jobs:
         env:
           CONTAINER_IMAGE: ${{ steps.release-image.outputs.image }}
           EXPECTED_ACRONYMICON_VERSION: ${{ inputs.release_tag }}
-        run: node source/scripts/smoke-container.mjs
+        run: node scripts/smoke-container.mjs
 
       - name: Scan release runtime image
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
@@ -163,10 +156,11 @@ jobs:
 
       - name: Publish release Grype findings to GitHub Security
         if: always() && steps.release-image.outputs.image != ''
-        uses: ./.github/actions/report-grype
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
-          report: container-vulnerability-report.sarif
+          sarif_file: container-vulnerability-report.sarif
           category: grype-published-${{ matrix.artifact }}
+          wait-for-processing: true
 
       - name: Save image digest
         env:
