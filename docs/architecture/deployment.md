@@ -147,9 +147,10 @@ The release rules give `feat` a minor version and declared breaking changes a
 major version. `fix`, `perf`, `refactor`, `chore(deps)` and `build(runtime)`
 trigger a patch. Documentation, test and CI commits skip releases.
 
-For an existing release tag, the Release workflow resolves the tag to a commit,
-runs source checks on that commit, then uses the same image verification and
-publication workflows. If registry promotion fails after GitHub release creation,
+For an existing release tag, the Release workflow accepts a `vMAJOR.MINOR.PATCH`
+tag only if its commit belongs to the history of `main`. A read-only job checks
+this before any code from the tag runs. The source checks and image builds use
+the same resolved commit. If registry promotion fails after GitHub release creation,
 rerun the failed publication job while its digest artifacts are available (one
 day). A new manual run rebuilds and verifies both images.
 

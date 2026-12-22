@@ -1,4 +1,7 @@
-import { readFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
@@ -128,10 +131,62 @@ describe("release ordering", () => {
   });
 
   it("verifies the requested tag and passes its exact commit to manual builds", () => {
-    expect(ciWorkflow).toContain("format('refs/tags/{0}', inputs.release_tag)");
-    expect(ciWorkflow.match(/ref: \$\{\{ needs.scope.outputs.source_sha \}\}/g)).toHaveLength(2);
-    expect(manualWorkflow).toContain("source_sha: ${{ needs.verify.outputs.source_sha }}");
+    expect(manualWorkflow).toContain("ref: refs/heads/main\n          fetch-depth: 0");
+    expect(manualWorkflow).toContain("needs: [resolve, verify]");
+    expect(manualWorkflow.split("source_sha: ${{ needs.resolve.outputs.source_sha }}")).toHaveLength(3);
+    expect(ciWorkflow).not.toContain("inputs.release_tag");
+    expect(ciWorkflow.split("ref: ${{ inputs.source_sha || github.sha }}")).toHaveLength(3);
     expect(manualWorkflow).toContain("publish:\n    needs: build");
+  });
+
+  it("only resolves version tags on main and rejects a moved push tag", () => {
+    const script = manualWorkflow.split("        run: |\n")[1].split("\n  verify:")[0];
+    const dir = mkdtempSync(join(tmpdir(), "release-tag-"));
+    const output = join(dir, "output");
+    const env = { PATH: process.env.PATH, HOME: dir, GIT_CONFIG_NOSYSTEM: "1" };
+    const git = (...args: string[]) =>
+      execFileSync("git", args, { cwd: dir, env, encoding: "utf8" }).trim();
+    function resolveTag(tag: string, pushSha = "") {
+      writeFileSync(output, "");
+      const result = spawnSync("bash", ["-eo", "pipefail", "-c", script], {
+        cwd: dir,
+        env: {
+          ...env,
+          RELEASE_TAG: tag,
+          GITHUB_EVENT_NAME: pushSha ? "push" : "workflow_dispatch",
+          GITHUB_SHA: pushSha,
+          GITHUB_OUTPUT: output,
+        },
+      });
+      return { status: result.status, output: readFileSync(output, "utf8") };
+    }
+
+    try {
+      git("init", "-q", "-b", "main");
+      git("config", "user.email", "test@example.invalid");
+      git("config", "user.name", "Release Test");
+      git("commit", "--allow-empty", "-qm", "first");
+      const sha = git("rev-parse", "HEAD");
+      git("tag", "-a", "v1.0.0", "-m", "release");
+      git("switch", "-qc", "unmerged");
+      git("commit", "--allow-empty", "-qm", "side branch");
+      git("tag", "v2.0.0");
+      git("switch", "-q", "main");
+      git("commit", "--allow-empty", "-qm", "later");
+
+      const valid = { status: 0, output: `source_sha=${sha}\nrelease_tag=v1.0.0\n` };
+      expect(resolveTag("v1.0.0")).toEqual(valid);
+      expect(resolveTag("v1.0.0", sha)).toEqual(valid);
+      for (const tag of ["v2.0.0", "v3.0.0", "main", "v1.0.0^{}"]) {
+        expect(resolveTag(tag)).toEqual({ status: 1, output: "" });
+      }
+      expect(resolveTag("v1.0.0", git("rev-parse", "HEAD"))).toEqual({
+        status: 1,
+        output: "",
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it.each([semanticWorkflow, manualWorkflow])("promotes the verified version without rebuilding", (workflow) => {
