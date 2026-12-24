@@ -195,6 +195,7 @@ describe("release ordering", () => {
     expect(build).toContain("security-events: write");
     expect(workflow).toContain("uses: ./.github/workflows/publish-container.yml");
     expect(workflow).toContain("version: ${{ needs.build.outputs.version }}");
+    expect(workflow).toContain("digest_prefix: ${{ needs.build.outputs.digest_prefix }}");
     expect(publishWorkflow).not.toContain("docker/build-push-action");
   });
 });
@@ -206,6 +207,40 @@ describe("release container-publish policy", () => {
     expect(prepareJob).toContain("^[0-9a-f]{40}$");
     expect(buildJob).toContain("ref: ${{ inputs.source_sha }}");
     expect(buildJob).toContain("context: .\n");
+  });
+
+  it("reuses only a complete verified pair from the same run, commit and tag", () => {
+    expect(prepareJob).toContain("digest_prefix=release-digest-$SOURCE_SHA-$RELEASE_TAG");
+    expect(prepareJob).toContain("if: github.run_attempt > 1");
+    expect(prepareJob).toContain("select(.expired == false)");
+    expect(buildJob).toContain("if: needs.prepare.outputs.reuse != 'true'");
+    expect(buildJob).toContain("name: ${{ needs.prepare.outputs.digest_prefix }}-${{ matrix.artifact }}");
+
+    const script = prepareJob.split("        id: previous")[1].split("        run: |\n")[1];
+    const prefix = `release-digest-${"a".repeat(40)}-v1.2.3`;
+    function check(...names: string[]) {
+      const mock = `
+        GITHUB_OUTPUT=$(mktemp)
+        trap 'rm -f "$GITHUB_OUTPUT"' EXIT
+        gh() {
+          [[ "$3" == repos/test/app/actions/runs/123/artifacts ]] || return 1
+          echo "$ARTIFACTS"
+        }
+      `;
+      return execFileSync("bash", ["-eo", "pipefail", "-c", mock + script + '\ncat "$GITHUB_OUTPUT"'], {
+        env: {
+          PATH: process.env.PATH,
+          GITHUB_REPOSITORY: "test/app",
+          GITHUB_RUN_ID: "123",
+          PREFIX: prefix,
+          ARTIFACTS: names.join("\n"),
+        },
+        encoding: "utf8",
+      }).trim();
+    }
+    expect(check()).toBe("");
+    expect(check(`${prefix}-amd64`, "release-digest-other-arm64")).toBe("");
+    expect(check(`${prefix}-amd64`, `${prefix}-arm64`)).toBe("reuse=true");
   });
 
   it("builds AMD64 and ARM64 natively without QEMU", () => {
@@ -273,7 +308,8 @@ describe("release container-publish policy", () => {
     expect(publishJob).toContain("type=raw,value=${{ inputs.version }}");
     expect(publishJob).toContain("type=raw,value=${{ inputs.major_minor }}");
     expect(publishJob).toContain("type=raw,value=latest");
-    expect(publishJob).toContain("pattern: release-digest-*");
+    expect(publishJob).toContain("run-id: ${{ github.run_id }}");
+    expect(publishJob).toContain("pattern: ${{ inputs.digest_prefix }}-*");
     expect(publishJob).toContain('"${#digests[@]}" -eq 2');
     expect(publishJob).toContain('docker buildx imagetools create "${args[@]}"');
     expect(publishJob).toContain('sort == ["amd64", "arm64"]');

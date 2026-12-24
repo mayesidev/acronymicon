@@ -78,17 +78,20 @@ jobs:
     permissions:
       contents: read
       packages: write
+      actions: read
       security-events: write
 
   publish:
     needs: build
     uses: ./.github/workflows/publish-container.yml
     with:
+      digest_prefix: ${{ needs.build.outputs.digest_prefix }}
       version: ${{ needs.build.outputs.version }}
       major_minor: ${{ needs.build.outputs.major_minor }}
     permissions:
       contents: read
       packages: write
+      actions: read
 
   create-release:
     name: Create GitHub release

@@ -35,6 +35,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      actions: read
       security-events: write
 
   release:
@@ -50,8 +51,10 @@ jobs:
     needs: [build, release]
     uses: ./.github/workflows/publish-container.yml
     with:
+      digest_prefix: ${{ needs.build.outputs.digest_prefix }}
       version: ${{ needs.build.outputs.version }}
       major_minor: ${{ needs.build.outputs.major_minor }}
     permissions:
       contents: read
       packages: write
+      actions: read

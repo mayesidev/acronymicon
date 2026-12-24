@@ -13,6 +13,8 @@ on:
         type: string
 
     outputs:
+      digest_prefix:
+        value: ${{ jobs.prepare.outputs.digest_prefix }}
       version:
         value: ${{ jobs.prepare.outputs.version }}
       major_minor:
@@ -28,7 +30,11 @@ jobs:
   prepare:
     name: Validate container release
     runs-on: ubuntu-26.04
+    permissions:
+      actions: read
     outputs:
+      digest_prefix: ${{ steps.version.outputs.digest_prefix }}
+      reuse: ${{ steps.previous.outputs.reuse }}
       version: ${{ steps.version.outputs.version }}
       major_minor: ${{ steps.version.outputs.major_minor }}
 
@@ -45,13 +51,28 @@ jobs:
             exit 1
           fi
 
+          echo "digest_prefix=release-digest-$SOURCE_SHA-$RELEASE_TAG" >> "$GITHUB_OUTPUT"
           VERSION="${RELEASE_TAG#v}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "major_minor=${VERSION%.*}" >> "$GITHUB_OUTPUT"
 
+      - name: Check for verified digests from a previous attempt of this run
+        id: previous
+        if: github.run_attempt > 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREFIX: ${{ steps.version.outputs.digest_prefix }}
+        run: |
+          artifacts="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+            --jq '.artifacts[] | select(.expired == false) | .name')"
+          if grep -Fxq "$PREFIX-amd64" <<< "$artifacts" && grep -Fxq "$PREFIX-arm64" <<< "$artifacts"; then
+            echo "reuse=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
     name: Build ${{ matrix.platform }} release image
     needs: prepare
+    if: needs.prepare.outputs.reuse != 'true'
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -173,7 +194,8 @@ jobs:
       - name: Upload image digest
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-digest-${{ matrix.artifact }}
+          name: ${{ needs.prepare.outputs.digest_prefix }}-${{ matrix.artifact }}
+          overwrite: true
           path: ${{ runner.temp }}/digests/*
           if-no-files-found: error
           retention-days: 1

@@ -3,6 +3,9 @@ name: Publish container
 on:
   workflow_call:
     inputs:
+      digest_prefix:
+        required: true
+        type: string
       version:
         required: true
         type: string
@@ -23,12 +26,15 @@ jobs:
     permissions:
       contents: read
       packages: write
+      actions: read
 
     steps:
       - name: Download image digests
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: release-digest-*
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+          pattern: ${{ inputs.digest_prefix }}-*
           path: ${{ runner.temp }}/digests
           merge-multiple: true
 

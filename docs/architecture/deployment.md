@@ -150,9 +150,21 @@ trigger a patch. Documentation, test and CI commits skip releases.
 For an existing release tag, the Release workflow accepts a `vMAJOR.MINOR.PATCH`
 tag only if its commit belongs to the history of `main`. A read-only job checks
 this before any code from the tag runs. The source checks and image builds use
-the same resolved commit. If registry promotion fails after GitHub release creation,
-rerun the failed publication job while its digest artifacts are available (one
-day). A new manual run rebuilds and verifies both images.
+the same resolved commit.
+
+### Retrying a release
+
+Use **Re-run failed jobs** while the verified digest artifacts are available
+(one day). If semantic-release pushed the tag before failing, the retry requires
+the latest stable remote tag to match the tested commit and planned version.
+It accepts an existing published GitHub release or creates a missing release
+with GitHub-generated notes. Recovery skips replaying success hooks to avoid
+duplicate issue and pull request comments.
+
+**Re-run all jobs** also recovers the tag during planning. It reuses the
+verified digests only when both architecture artifacts are still available for
+that run, commit and version. If either has expired, a full rerun rebuilds and
+verifies both images. A new manual run always builds fresh images.
 
 There is no separate manual approval gate after these checks. Consumers retain
 deployment control by choosing when to pull a versioned image, and can select a
