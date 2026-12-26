@@ -18,7 +18,10 @@ for (const file of changedFiles) {
     continue;
   }
 
-  if (file === ".github/workflows/publish-container.yml") {
+  if (
+    file === ".github/workflows/build-container.yml" ||
+    file === ".github/workflows/publish-container.yml"
+  ) {
     scope.application = true;
     scope.container = true;
     continue;

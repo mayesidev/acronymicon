@@ -125,26 +125,46 @@ demonstrated requirement.
 
 ## Automatic release decision
 
-Releases are automatic because a merge to `main` has already passed the
-change-appropriate confidence gates. The delivery chain is:
+1. Pull requests run checks selected by changed paths. When the change affects
+   containers, CI builds disposable AMD64 and ARM64 images with version
+   `v0.0.0-ci`, smoke-tests each image and scans it with Grype.
+2. After squash merge, CI runs the relevant application, browser and dependency
+   checks on the exact `main` commit. A successful run starts a serialized
+   semantic-release dry run. The dry run produces the proposed version before
+   any release image is built. If no version is due, the workflow stops here.
+3. Native AMD64 and ARM64 runners each build the tested commit once with the
+   proposed version, an SPDX SBOM and SLSA provenance. Each runner pushes its
+   image by digest, pulls that digest, smoke-tests it (including the version on
+   the About page), and scans it. Only successful jobs pass their digests to
+   the publication job.
+4. After both architectures pass, semantic-release checks the commit and version
+   again before creating the Git tag and GitHub release. A mismatch stops
+   publication. The registry job assembles the two verified digests under the
+   version, major/minor and `latest` tags and checks platform coverage, provenance
+   and SBOMs.
 
-1. A pull request uses a Conventional Commit title validated by the commit
-   metadata check and passes its change-appropriate CI and CodeQL checks before
-   squash merge.
-2. CI classifies the merged paths and repeats the relevant checks on the exact
-   `main` commit. Application changes run typechecking, linting, coverage,
-   production builds, dependency security checks, browser tests, a container
-   smoke test, and the runtime-image vulnerability policy. Whenever CI builds a
-   container, it builds and smoke-tests both AMD64 and ARM64.
-3. Only a successful `main` CI run may invoke semantic-release. `feat` creates
-   a minor release. `fix`, `perf`, `refactor`, `chore(deps)`, and `build(runtime)`
-   create a patch release. A declared breaking change creates
-   a major release. Documentation-only, test-only, and CI-only changes do not
-   create a deployable release.
-4. When semantic-release creates a version, the corresponding tagged source is
-   built and published for linux/amd64 and linux/arm64 with an SPDX SBOM and
-   SLSA provenance. Version, major/minor, and `latest` tags identify that same
-   image at publication time.
+The release rules give `feat` a minor version and declared breaking changes a
+major version. `fix`, `perf`, `refactor`, `chore(deps)` and `build(runtime)`
+trigger a patch. Documentation, test and CI commits skip releases.
+
+For an existing release tag, the Release workflow accepts a `vMAJOR.MINOR.PATCH`
+tag only if its commit belongs to the history of `main`. A read-only job checks
+this before any code from the tag runs. The source checks and image builds use
+the same resolved commit.
+
+### Retrying a release
+
+Use **Re-run failed jobs** while the verified digest artifacts are available
+(one day). If semantic-release pushed the tag before failing, the retry requires
+the latest stable remote tag to match the tested commit and planned version.
+It accepts an existing published GitHub release or creates a missing release
+with GitHub-generated notes. Recovery skips replaying success hooks to avoid
+duplicate issue and pull request comments.
+
+**Re-run all jobs** also recovers the tag during planning. It reuses the
+verified digests only when both architecture artifacts are still available for
+that run, commit and version. If either has expired, a full rerun rebuilds and
+verifies both images. A new manual run always builds fresh images.
 
 There is no separate manual approval gate after these checks. Consumers retain
 deployment control by choosing when to pull a versioned image, and can select a

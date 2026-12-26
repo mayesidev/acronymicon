@@ -6,6 +6,10 @@ on:
     branches:
       - main
   workflow_call:
+    inputs:
+      source_sha:
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -24,11 +28,13 @@ jobs:
     outputs:
       browser: ${{ steps.scope.outputs.browser }}
       application: ${{ steps.scope.outputs.application }}
-      container: ${{ steps.scope.outputs.container }}
+      # Releases test their versioned images in build-container.yml.
+      container: ${{ github.event_name == 'pull_request' && steps.scope.outputs.container == 'true' }}
       renovate_config: ${{ steps.scope.outputs.renovate_config }}
 
     steps:
       - name: Check out source history
+        if: inputs.source_sha == ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -36,16 +42,17 @@ jobs:
       - name: Classify changed files
         id: scope
         env:
+          RELEASE_SHA: ${{ inputs.source_sha }}
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BEFORE_SHA: ${{ github.event.before }}
           CURRENT_SHA: ${{ github.sha }}
         run: |
-          if [[ "$EVENT_NAME" == "workflow_call" || ( -z "$PR_BASE_SHA" && -z "$BEFORE_SHA" ) ]]; then
+          if [[ -n "$RELEASE_SHA" || ( -z "$PR_BASE_SHA" && -z "$BEFORE_SHA" ) ]]; then
             echo "browser=true" >> "$GITHUB_OUTPUT"
             echo "application=true" >> "$GITHUB_OUTPUT"
-            echo "container=true" >> "$GITHUB_OUTPUT"
+            echo "container=false" >> "$GITHUB_OUTPUT"
             echo "renovate_config=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -72,6 +79,9 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          persist-credentials: false
 
       - name: Verify Ubuntu runner alignment
         run: node scripts/check-ubuntu-runners.mjs
@@ -176,6 +186,9 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          persist-credentials: false
 
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
