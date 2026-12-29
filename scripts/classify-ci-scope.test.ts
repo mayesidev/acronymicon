@@ -65,8 +65,8 @@ describe("CI scope classification", () => {
     });
   });
 
-  it("checks release workflow policy and both native container builds", () => {
-    expect(classify([".github/workflows/publish-container.yml"])).toEqual({
+  it.each(["build-container", "publish-container"])("checks %s workflow policy and native builds", (workflow) => {
+    expect(classify([`.github/workflows/${workflow}.yml`])).toEqual({
       application: true,
       browser: false,
       container: true,

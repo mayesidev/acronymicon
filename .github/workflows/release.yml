@@ -14,28 +14,88 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: semantic-release-main
+  cancel-in-progress: false
+
 jobs:
+  resolve:
+    name: Validate release tag against main
+    runs-on: ubuntu-26.04
+    outputs:
+      source_sha: ${{ steps.tag.outputs.source_sha }}
+      release_tag: ${{ steps.tag.outputs.release_tag }}
+    steps:
+      - name: Fetch trusted history and tags
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve a release commit on main
+        id: tag
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "::error::Expected a vMAJOR.MINOR.PATCH release tag."
+            exit 1
+          }
+          commit="$(git rev-parse --verify --quiet "refs/tags/$RELEASE_TAG^{commit}")" || {
+            echo "::error::Release tag does not resolve to a commit."
+            exit 1
+          }
+          git merge-base --is-ancestor "$commit" HEAD || {
+            echo "::error::Release commit must belong to main."
+            exit 1
+          }
+          if [[ "$GITHUB_EVENT_NAME" == push && "$commit" != "$GITHUB_SHA" ]]; then
+            echo "::error::Release tag moved after the push."
+            exit 1
+          fi
+          echo "source_sha=$commit" >> "$GITHUB_OUTPUT"
+          echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+
   verify:
     name: Verify release candidate
+    needs: resolve
     permissions:
       contents: read
       security-events: write
     uses: ./.github/workflows/ci.yml
-
-  publish:
-    name: Publish release container
-    needs: verify
-    uses: ./.github/workflows/publish-container.yml
     with:
-      release_tag: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+      source_sha: ${{ needs.resolve.outputs.source_sha }}
+
+  build:
+    name: Verify release images
+    needs: [resolve, verify]
+    uses: ./.github/workflows/build-container.yml
+    with:
+      source_sha: ${{ needs.resolve.outputs.source_sha }}
+      release_tag: ${{ needs.resolve.outputs.release_tag }}
     permissions:
       contents: read
       packages: write
+      actions: read
       security-events: write
+
+  publish:
+    needs: build
+    uses: ./.github/workflows/publish-container.yml
+    with:
+      digest_prefix: ${{ needs.build.outputs.digest_prefix }}
+      version: ${{ needs.build.outputs.version }}
+      major_minor: ${{ needs.build.outputs.major_minor }}
+    permissions:
+      contents: read
+      packages: write
+      actions: read
 
   create-release:
     name: Create GitHub release
-    needs: publish
+    needs: [resolve, publish]
     runs-on: ubuntu-26.04
     permissions:
       contents: write
@@ -45,7 +105,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+          RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
         run: |
           if ! gh release view "$RELEASE_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" \

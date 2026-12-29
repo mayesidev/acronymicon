@@ -17,33 +17,44 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Calculate and create release
+  plan:
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
-    runs-on: ubuntu-26.04
+    uses: ./.github/workflows/semantic-version.yml
+    with:
+      source_sha: ${{ github.event.workflow_run.head_sha }}
     permissions:
       contents: write
 
-    steps:
-      - name: Check out tested source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-          fetch-depth: 0
+  build:
+    needs: plan
+    if: needs.plan.outputs.release_tag != ''
+    uses: ./.github/workflows/build-container.yml
+    with:
+      release_tag: ${{ needs.plan.outputs.release_tag }}
+      source_sha: ${{ github.event.workflow_run.head_sha }}
+    permissions:
+      contents: read
+      packages: write
+      actions: read
+      security-events: write
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+  release:
+    needs: [plan, build]
+    uses: ./.github/workflows/semantic-version.yml
+    with:
+      source_sha: ${{ github.event.workflow_run.head_sha }}
+      verified_tag: ${{ needs.plan.outputs.release_tag }}
+    permissions:
+      contents: write
 
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: package.json
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Run semantic-release
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: pnpm exec semantic-release
+  publish:
+    needs: [build, release]
+    uses: ./.github/workflows/publish-container.yml
+    with:
+      digest_prefix: ${{ needs.build.outputs.digest_prefix }}
+      version: ${{ needs.build.outputs.version }}
+      major_minor: ${{ needs.build.outputs.major_minor }}
+    permissions:
+      contents: read
+      packages: write
+      actions: read

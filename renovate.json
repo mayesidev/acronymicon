@@ -16,7 +16,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "managerFilePatterns": ["/^\\.github\\/workflows\\/publish-container\\.yml$/"],
+      "managerFilePatterns": ["/^\\.github\\/workflows\\/build-container\\.yml$/"],
       "matchStrings": [
         "runner:[ \\t]*ubuntu-(?<currentValue>\\d+\\.\\d+)[ \\t]*\\r?\\n"
       ],
